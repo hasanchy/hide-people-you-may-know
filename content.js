@@ -1,30 +1,25 @@
 // content.js
-(function() {
-    function hidePeopleYouMayKnow() {
-      // Find all <span> elements inside <h3> or <h2> tags with dir="auto"
-      const elements = document.querySelectorAll('h3[dir="auto"] > span[dir="auto"], h2[dir="auto"] > span[dir="auto"]');
-      
-      elements.forEach(element => {
-        // Check if the element's text is "People You May Know"
-        if (element.innerText === 'People You May Know') {
-          // Start from the current element and look for parent with 'border-radius' in the style property
-          let parent = element;
-          while (parent) {
-            if (parent.style && parent.style.borderRadius) {
-              parent.style.display = 'none';
-              break;
-            }
-            parent = parent.parentElement;
-          }
-        }
-      });
+// Hides the "People You May Know" section on Facebook.
+// Uses FBCore from core.js (loaded first, see manifest.json).
+(function () {
+  // Lowercase titles to hide. Add translations here if your Facebook isn't in English.
+  const TARGET_TITLES = new Set([
+    'people you may know',
+  ]);
+
+  const sections = FBCore.tracker(20);
+
+  // Find the section by its heading, then hide the whole feed unit containing it.
+  // Matching on heading text and the feed's structure (not class names or ids) keeps
+  // this working when Facebook changes its generated markup.
+  FBCore.watch(() => {
+    const headings = document.querySelectorAll('[role="main"] h2, [role="main"] h3, [role="main"] [role="heading"]');
+    for (const h of headings) {
+      if (sections.isDone(h) || !TARGET_TITLES.has(FBCore.normText(h))) continue;
+      const r = FBCore.findFeedUnit(h);
+      if (!r.done) { sections.fail(h); continue; }
+      if (r.node) FBCore.hide(r.node);
+      sections.markDone(h);
     }
-  
-    // Initial hiding of the section
-    hidePeopleYouMayKnow();
-  
-    // Hide the section when the DOM changes
-    const observer = new MutationObserver(hidePeopleYouMayKnow);
-    observer.observe(document.body, { childList: true, subtree: true });
-  })();
-  
+  });
+})();
